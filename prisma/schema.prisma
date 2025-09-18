@@ -1,0 +1,74 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  AGUARDANDO_PAGAMENTO
+  FALHA_NO_PAGAMENTO
+  PAGO
+  CANCELADO
+}
+
+model Product {
+  id            Int             @id @default(autoincrement())
+  name          String
+  price         Decimal         @db.Decimal(10, 2)
+  stock         Int
+  orderProducts OrderProducts[]
+  createdAt     DateTime        @default(now())
+}
+
+model Client {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  orders    Order[]
+  createdAt DateTime @default(now())
+}
+
+model Order {
+  id        Int         @id @default(autoincrement())
+  createdAt DateTime    @default(now()) @map("data")
+  total     Decimal     @db.Decimal(10, 2)
+  status    OrderStatus @default(AGUARDANDO_PAGAMENTO)
+
+  clientId Int
+  client   Client @relation(fields: [clientId], references: [id])
+
+  orderProducts OrderProducts[]
+  payments      Payment[]
+}
+
+model OrderProducts {
+  id        Int      @id @default(autoincrement())
+  quantity  Int      @map("quantidade")
+  value     Decimal  @db.Decimal(10, 2)
+  productId Int
+  orderId   Int
+  product   Product  @relation(fields: [productId], references: [id])
+  order     Order    @relation(fields: [orderId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([orderId, productId])
+  @@map("order_products")
+}
+
+model Payment {
+  id            Int      @id @default(autoincrement())
+  orderId       Int
+  order         Order    @relation(fields: [orderId], references: [id])
+  paymentMethod String // Ex: "Cartão de Crédito", "PIX"
+  value         Decimal  @db.Decimal(10, 2)
+  success       Boolean
+  createdAt     DateTime @default(now())
+
+  @@map("payments")
+}
